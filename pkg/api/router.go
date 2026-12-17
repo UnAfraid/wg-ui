@@ -10,8 +10,8 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/lru"
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	gqlplayground "github.com/99designs/gqlgen/graphql/playground"
+	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
-	"github.com/gorilla/websocket"
 	"github.com/rs/cors"
 	"github.com/sirupsen/logrus"
 
@@ -69,9 +69,15 @@ func NewRouter(
 	gqlHandler.AddTransport(transport.Websocket{
 		InitFunc:              authHandler.WebsocketMiddleware(),
 		KeepAlivePingInterval: websocketsKeepAlivePingInterval,
-		Upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool {
-				return checkOrigin(r, conf.SubscriptionAllowedOrigins)
+		Implementation: transport.CoderWebsocketImplementation{
+			AcceptOptions: websocket.AcceptOptions{
+				Subprotocols:         []string{"graphql-transport-ws"},
+				InsecureSkipVerify:   false,
+				OriginPatterns:       conf.SubscriptionAllowedOrigins,
+				CompressionMode:      websocket.CompressionDisabled,
+				CompressionThreshold: 0,
+				OnPingReceived:       nil,
+				OnPongReceived:       nil,
 			},
 		},
 	})
@@ -151,3 +157,4 @@ func NewRouter(
 
 	return router
 }
+
